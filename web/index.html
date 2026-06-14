@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高中班级部 - 校区地图分析</title>
+<style>
+:root{
+  --bg:#f8f9fc;--sidebar-bg:#fff;--text-primary:#1a1a2e;--text-secondary:#6b7280;--text-muted:#9ca3af;
+  --accent:#4F46E5;--accent-light:#EEF2FF;--accent-hover:#4338CA;
+  --border:#E5E7EB;--border-light:#F3F4F6;--card-shadow:0 1px 3px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.02);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-md:0 4px 12px rgba(0,0,0,.08);--shadow-lg:0 10px 40px rgba(0,0,0,.12);
+  --radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-xl:20px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"SF Pro","Microsoft YaHei","PingFang SC",sans-serif;height:100vh;overflow:hidden;display:flex;background:var(--bg);color:var(--text-primary);-webkit-font-smoothing:antialiased}
+/* Sidebar */
+#sidebar{width:380px;background:var(--sidebar-bg);display:flex;flex-direction:column;border-right:1px solid var(--border);z-index:10;flex-shrink:0;box-shadow:var(--shadow-sm)}
+.sidebar-header{padding:24px 20px 18px;background:linear-gradient(135deg,#4F46E5 0%,#7C3AED 100%);color:#fff}
+.sidebar-header h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.sidebar-header p{font-size:12px;color:rgba(255,255,255,.75);margin-top:4px;font-weight:300}
+/* Search */
+.search-wrap{padding:14px 16px 10px;position:relative}
+.search-input{width:100%;height:40px;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:0 38px 0 14px;font-size:13px;outline:none;transition:all .25s cubic-bezier(.4,0,.2,1);background:var(--bg);color:var(--text-primary)}
+.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.1);background:#fff}
+.search-input::placeholder{color:var(--text-muted)}
+.search-icon{position:absolute;right:22px;top:20px;color:var(--text-muted);font-size:14px;pointer-events:none}
+.suggestions{position:absolute;top:58px;left:16px;right:16px;background:#fff;border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);max-height:240px;overflow-y:auto;z-index:100;display:none}
+.suggestions.show{display:block}
+.sugg-item{padding:10px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:background .15s}
+.sugg-item+.sugg-item{border-top:1px solid var(--border-light)}
+.sugg-item:hover{background:var(--accent-light)}
+.sugg-item .sugg-type{font-size:10px;color:#fff;background:var(--accent);border-radius:4px;padding:2px 7px;font-weight:500;letter-spacing:.3px;text-transform:uppercase;flex-shrink:0}
+/* Brand Filter */
+.filter-section{padding:14px 16px 10px;border-bottom:1px solid var(--border-light)}
+.brand-actions{display:flex;gap:8px;margin-bottom:10px}
+.brand-btn{padding:4px 14px;border-radius:20px;font-size:11px;cursor:pointer;border:1.5px solid var(--border);background:#fff;color:var(--text-secondary);transition:all .2s;font-weight:500}
+.brand-btn:hover{border-color:var(--accent);color:var(--accent)}
+.brand-btn:first-child:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.brand-btn:last-child:hover{background:#ef4444;color:#fff;border-color:#ef4444}
+.filter-label{font-size:11px;color:var(--text-muted);margin-bottom:8px;font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+.brand-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.brand-chip{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:var(--radius-sm);font-size:12px;cursor:pointer;border:1.5px solid transparent;transition:all .2s cubic-bezier(.4,0,.2,1);user-select:none;background:var(--bg)}
+.brand-chip.active{border-color:var(--accent);background:var(--accent-light);box-shadow:0 0 0 1px rgba(79,70,229,.1)}
+.brand-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;border:1.5px solid rgba(0,0,0,.08)}
+.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+/* Drill-down */
+.drill-section{padding:14px 16px 12px;border-bottom:1px solid var(--border-light);background:rgba(79,70,229,.02)}
+.tag-row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.tag-row:last-child{margin-bottom:0}
+.tag-btn{padding:4px 12px;border-radius:20px;font-size:11px;cursor:pointer;border:1.5px solid var(--border);background:#fff;color:var(--text-secondary);transition:all .2s;font-weight:450;white-space:nowrap}
+.tag-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 2px 8px rgba(79,70,229,.25)}
+.tag-btn:hover:not(.active){border-color:var(--accent);color:var(--accent)}
+.tag-btn.tool-active{background:#e65100;color:#fff;border-color:#e65100;box-shadow:0 2px 8px rgba(230,80,0,.3)}
+/* Slider */
+.slider-wrap{padding:8px 0 4px}
+.slider-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary);margin-bottom:8px;font-weight:500}
+.slider-input{width:100%;height:6px;-webkit-appearance:none;background:var(--border);border-radius:3px;outline:none}
+.slider-input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:3px solid #fff;box-shadow:0 2px 6px rgba(79,70,229,.3);transition:transform .15s}
+.slider-input::-webkit-slider-thumb:hover{transform:scale(1.15)}
+/* Stats */
+.stats-bar{padding:10px 16px;font-size:12px;color:var(--text-secondary);border-bottom:1px solid var(--border-light);display:flex;justify-content:space-between;font-weight:500;background:rgba(79,70,229,.03)}
+/* List */
+.list-area{flex:1;overflow-y:auto;padding:10px 14px 16px}
+.list-area::-webkit-scrollbar{width:4px}
+.list-area::-webkit-scrollbar-track{background:transparent}
+.list-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.list-item{padding:10px 12px;border-radius:var(--radius-sm);margin-bottom:3px;cursor:pointer;display:flex;align-items:center;gap:10px;border:1.5px solid transparent;transition:all .2s;background:#fff}
+.list-item:hover{border-color:var(--border);box-shadow:var(--card-shadow);transform:translateX(2px)}
+.list-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;border:1.5px solid rgba(0,0,0,.06)}
+.list-info{flex:1;min-width:0}
+.list-brand{font-size:12px;font-weight:600;color:var(--text-primary)}
+.list-campus{font-size:11px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+/* Map */
+#map-container{flex:1;position:relative;overflow:hidden}
+#map{width:100%;height:100%}
+.map-veil{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(248,249,252,.06) 100%);z-index:1}
+/* Legend */
+.legend{position:absolute;bottom:24px;left:24px;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:14px 18px;border-radius:var(--radius-md);box-shadow:var(--shadow-md);z-index:2;font-size:11px;line-height:2;border:1px solid rgba(0,0,0,.04)}
+.legend-item{display:flex;align-items:center;gap:8px}
+.legend-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid rgba(0,0,0,.06);flex-shrink:0}
+/* Detail Panel */
+#detail-panel{position:absolute;top:0;right:0;width:380px;height:100%;background:#fff;box-shadow:-8px 0 40px rgba(0,0,0,.12);z-index:20;transform:translateX(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+#detail-panel.open{transform:translateX(0)}
+.detail-header{padding:24px 24px 18px;background:linear-gradient(135deg,var(--accent) 0%,#7C3AED 100%);color:#fff;display:flex;justify-content:space-between;align-items:flex-start}
+.detail-title{font-size:17px;font-weight:700;flex:1;line-height:1.3;letter-spacing:-.2px}
+.detail-close{width:30px;height:30px;border-radius:50%;border:none;background:rgba(255,255,255,.2);cursor:pointer;font-size:18px;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .2s;backdrop-filter:blur(4px)}
+.detail-close:hover{background:rgba(255,255,255,.35)}
+.detail-body{flex:1;overflow-y:auto;padding:24px}
+.detail-body::-webkit-scrollbar{width:4px}
+.detail-body::-webkit-scrollbar-track{background:transparent}
+.detail-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.detail-field{margin-bottom:18px}
+.detail-field-label{font-size:10px;color:var(--text-muted);margin-bottom:4px;font-weight:600;letter-spacing:.8px;text-transform:uppercase}
+.detail-field-value{font-size:14px;color:var(--text-primary);line-height:1.6;font-weight:450}
+.detail-tag{display:inline-block;padding:3px 10px;border-radius:6px;font-size:12px;margin-right:4px;margin-bottom:4px;font-weight:500}
+.nav-btn{display:block;width:100%;padding:13px;margin-top:20px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;text-align:center;transition:all .2s;letter-spacing:.3px}
+.nav-btn:hover{background:var(--accent-hover);box-shadow:0 4px 12px rgba(79,70,229,.3);transform:translateY(-1px)}
+/* Loading */
+#loading{position:absolute;inset:0;background:rgba(248,249,252,.95);z-index:999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading.hidden{display:none}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><div style="font-size:14px;color:#666">正在加载...</div></div>
+
+<div id="sidebar">
+  <div class="sidebar-header">
+    <h1>高中班级部 - 校区分布</h1>
+    <p>竞品 / 兄弟部门 / 公立学校 / 民办学校</p>
+  </div>
+
+  <div class="search-wrap">
+    <input class="search-input" id="searchInput" placeholder="搜索校区、地标、地铁站..." autocomplete="off">
+    <span class="search-icon">&#128269;</span>
+    <div class="suggestions" id="suggestions"></div>
+  </div>
+
+    <!-- 1. District Filter (top priority) -->
+    <div class="filter-section">
+      <div class="filter-label">按行政区筛选</div>
+      <div id="districtFilter"></div>
+    </div>
+
+    <!-- 2. Brand Filter -->
+    <div class="filter-section" id="brandSection">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div class="filter-label" style="margin-bottom:0">按机构筛选</div>
+      <span id="toggleBrandBtn" onclick="toggleBrandVisibility()" style="font-size:11px;color:var(--accent);cursor:pointer;font-weight:500;user-select:none;white-space:nowrap">\u25bc \u9690\u85cf</span>
+    </div>
+    <div id="brandBody">
+    <div class="brand-actions">
+      <div class="brand-btn" onclick="selectAllBrands()">全选</div>
+      <div class="brand-btn" onclick="deselectAllBrands()">取消全选</div>
+    </div>
+    <div class="brand-grid" id="brandGrid"></div>
+    </div>
+  </div>
+
+  <!-- 3. Tier Filter (only for schools, shows when school brand selected) -->
+  <div class="drill-section" id="tierSection">
+    <div class="filter-label">学校梯队筛选</div>
+    <div id="tierContent"></div>
+  </div>
+
+  <div class="stats-bar" id="statsBar">共 0 个校区</div>
+
+  <div class="filter-section" style="padding:10px 16px 8px">
+    <div class="filter-label">地图工具</div>
+    <div class="tag-row">
+      <div class="tag-btn" id="btnMarkMode" onclick="toggleMarkMode()">📍 标记</div>
+      <div class="tag-btn" id="btnMeasureMode" onclick="toggleMeasureMode()">📏 测距</div>
+      <div class="tag-btn" id="btnClearMarks" onclick="clearUserMarkers()" style="color:#999">清除标记</div>
+    </div>
+  </div>
+
+  <div class="list-area" id="listArea"></div>
+</div>
+
+<div id="map-container">
+  <div id="map"></div>
+  <div class="map-veil"></div>
+  <div class="legend" id="legend"></div>
+</div>
+
+<div id="detail-panel">
+  <div class="detail-header">
+    <div class="detail-title" id="detailTitle">详情</div>
+    <button class="detail-close" onclick="closeDetail()">&times;</button>
+  </div>
+  <div class="detail-body" id="detailBody"></div>
+</div>
+
+<script src="https://webapi.amap.com/maps?v=2.0&key=124294ac1fed5b293de29fa9a6d4a115&plugin=AMap.ToolBar,AMap.Scale,AMap.RangingTool"></script>
+<script src="data.js"></script>
+<script>
+var map, markers = [];
+var activeBrands = new Set();
+var activeDistricts = new Set();
+var activeTiers = new Set();
+var maxStudentSlider = 99999;
+var filteredData = [];
+var currentSuggIndex = -1;
+
+var COLOR_OVERRIDE = {'\u516c\u529e':'#FFD600','\u6c11\u529e':'#FFD600','\u73ed\u7ea7':'#1B5E20','\u521d\u4e2d\u90e8':'#FF4081'};
+/* School tier gradient: 7 distinct colors */
+var TIER_GRADIENT = {
+  '\u7b2c\u4e00\u68af\u961f': '#C62828',  /* 第一梯队 - 深红 */
+  '\u7b2c\u4e8c\u68af\u961f': '#795548',  /* 第二梯队 - 棕色 */
+  '\u7b2c\u4e09\u68af\u961f': '#00ACC1',  /* 第三梯队 - 青蓝 */
+  '\u7b2c\u56db\u68af\u961f': '#AB47BC',  /* 第四梯队 - 浅紫 */
+  '\u7b2c\u4e94\u68af\u961f': '#E65100',  /* 第五梯队 - 橙色 */
+  '\u7b2c\u516d\u68af\u961f': '#FFB300',  /* 第六梯队 - 金黄 */
+  '\u7b2c\u4e0d\u68af\u961f': '#FFEE58'   /* 第七梯队 - 浅黄 */
+};
+function getDisplayColor(d) {
+  if (DRILL_BRANDS.indexOf(d.brand) >= 0 && d.attr && TIER_GRADIENT[d.attr]) {
+    return TIER_GRADIENT[d.attr];
+  }
+  return COLOR_OVERRIDE[d.brand] || d.color_hex;
+}
+
+/* ===== 中考录取位次映射表 (2025参考) ===== */
+var RANK_MAP = {
+  '\u6d77\u6dc0\u533a': {'\u7b2c\u4e00\u68af\u961f':'0-2500','\u7b2c\u4e8c\u68af\u961f':'2500-4500','\u7b2c\u4e09\u68af\u961f':'4500-6500','\u7b2c\u56db\u68af\u961f':'6500-9000','\u7b2c\u4e94\u68af\u961f':'9000-11000','\u7b2c\u516d\u68af\u961f':'11000-13000','\u7b2c\u4e0d\u68af\u961f':'13000+'},
+  '\u897f\u57ce\u533a': {'\u7b2c\u4e00\u68af\u961f':'0-2500','\u7b2c\u4e8c\u68af\u961f':'2500-3500','\u7b2c\u4e09\u68af\u961f':'3500-5000','\u7b2c\u56db\u68af\u961f':'5000-7000','\u7b2c\u4e94\u68af\u961f':'7000-8500','\u7b2c\u516d\u68af\u961f':'8500+'},
+  '\u4e1c\u57ce\u533a': {'\u7b2c\u4e00\u68af\u961f':'0-2000','\u7b2c\u4e8c\u68af\u961f':'2000-3000','\u7b2c\u4e09\u68af\u961f':'3000-5000','\u7b2c\u56db\u68af\u961f':'5000-5500','\u7b2c\u4e94\u68af\u961f':'5500-6500'},
+  '\u671d\u9633\u533a': {'\u7b2c\u4e00\u68af\u961f':'0-2500','\u7b2c\u4e8c\u68af\u961f':'2500-4500','\u7b2c\u4e09\u68af\u961f':'4500-5500','\u7b2c\u56db\u68af\u961f':'5500-8500'}
+};
+var RANK_OTHER = {'\u7b2c\u4e00\u68af\u961f':'\u533a\u524d30%','\u7b2c\u4e8c\u68af\u961f':'30%-60%','\u7b2c\u4e09\u68af\u961f':'60%+'};
+function getRankRange(district, tier){
+  if(!district||!tier) return '';
+  var m = RANK_MAP[district]; if(m&&m[tier]) return m[tier];
+  return RANK_OTHER[tier]||'';
+}
+
+/* ===== 标记/测距工具状态 ===== */
+var userMarkers = [], markMode = false;
+var rangingTool = null, measureMode = false;
+
+/* Filter order: 1.District > 2.Brand > 3.Tier */
+var DRILL_BRANDS = ['\u516c\u529e','\u6c11\u529e'];
+/* Brand order: 班级 first, then others in original data order */
+var BRAND_ORDER = ['\u73ed\u7ea7','\u5b66\u800c\u601d','\u9ad4\u9014','\u9ad8\u601d','\u521d\u4e2d\u90e8','\u4e00\u5bf9\u4e00','\u516c\u529e','\u6c11\u529e'];
+var ALL_BRANDS = Array.from(new Set(EMBEDDED_DATA.map(function(d){return d.brand;})));
+ALL_BRANDS.sort(function(a,b){
+  var ia = Math.max(BRAND_ORDER.indexOf(a), 999);
+  var ib = Math.max(BRAND_ORDER.indexOf(b), 999);
+  return ia - ib;
+});
+/* District order: 东城→西城→海淀→朝阳→石景山→丰台→顺义→通州→其他 */
+var DISTRICT_ORDER = ['\u4e1c\u57ce\u533a','\u897f\u57ce\u533a','\u6d77\u6dc0\u533a','\u671d\u9633\u533a','\u77f3\u666f\u5c71\u533a','\u4e30\u53f0\u533a','\u987a\u4e49\u533a','\u901a\u5dde\u533a'];
+var ALL_DISTRICTS = Array.from(new Set(EMBEDDED_DATA.map(function(d){return d.district;}).filter(Boolean)));
+ALL_DISTRICTS.sort(function(a,b){
+  var ia = DISTRICT_ORDER.indexOf(a);
+  var ib = DISTRICT_ORDER.indexOf(b);
+  if(ia>=0 && ib>=0) return ia - ib;
+  if(ia>=0) return -1; if(ib>=0) return 1;
+  return a.localeCompare(b,'zh-CN');
+});
+/* Tier order: 第一~第七梯队 (Chinese numeral order) */
+var TIER_ORDER = ['\u7b2c\u4e00\u68af\u961f','\u7b2c\u4e8c\u68af\u961f','\u7b2c\u4e09\u68af\u961f','\u7b2c\u56db\u68af\u961f','\u7b2c\u4e94\u68af\u961f','\u7b2c\u516d\u68af\u961f','\u7b2c\u4e0d\u68af\u961f'];
+var ALL_TIERS = Array.from(new Set(
+  EMBEDDED_DATA.filter(function(d){return DRILL_BRANDS.indexOf(d.brand)>=0;})
+    .map(function(d){return d.attr;})
+    .filter(function(t){
+      if(!t) return false;
+      /* Match \u7b2cX\u68af\u961f where X is Chinese 1-7: \u4e00-\u4e0d */
+      return /^\u7b2c[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e0d]\u68af\u961f$/.test(t);
+    })
+));
+ALL_TIERS.sort(function(a,b){
+  var ia = TIER_ORDER.indexOf(a), ib = TIER_ORDER.indexOf(b);
+  return (ia>=0?ia:999) - (ib>=0?ib:999);
+});
+var MAX_STUDENTS = Math.max.apply(null, EMBEDDED_DATA.map(function(d){return d.total_students;})) || 1;
+
+function hideLoading() { var el=document.getElementById('loading'); if(el) el.classList.add('hidden'); }
+
+function init() {
+  map = new AMap.Map('map',{zoom:11,center:[116.397428,39.90923],viewMode:'2D'});
+  map.addControl(new AMap.ToolBar({position:'RT'}));
+  map.addControl(new AMap.Scale());
+  buildDistrictFilter();  /* 1st priority */
+  buildBrandFilter();     /* 2nd priority */
+  buildLegend();
+  ALL_BRANDS.forEach(function(b){activeBrands.add(b);});
+  updateBrandUI();doFilter();createMarkers();
+  document.getElementById('searchInput').addEventListener('input',onSearchInput);
+  document.getElementById('searchInput').addEventListener('keydown',onSearchKeydown);
+  document.addEventListener('click',function(e){if(!e.target.closest('.search-wrap'))hideSuggestions();});
+
+  /* RangingTool (测距) */
+  if(typeof AMap.RangingTool!=='undefined'){
+    rangingTool = new AMap.RangingTool(map);
+    rangingTool.on('end',function(){
+      measureMode=false;var b=document.getElementById('btnMeasureMode');if(b)b.classList.remove('tool-active');
+      map.setDefaultCursor(markMode?'crosshair':'pointer');
+    });
+    rangingTool.on('on',function(){
+      markMode=false;var b=document.getElementById('btnMarkMode');if(b)b.classList.remove('tool-active');
+    });
+  }
+
+  /* Map click for marker placement */
+  map.on('click',function(ev){
+    if(markMode){
+      var t=ev.target;
+      if(t&&t.CLASS_NAME&&t.CLASS_NAME.indexOf('Marker')>=0) return;
+      placeUserMarker(ev.lnglat);
+    }
+  });
+
+  hideLoading();
+}
+
+/* ===== 1. DISTRICT FILTER (top priority) - multi-select ===== */
+function buildDistrictFilter(){
+  var container = document.getElementById('districtFilter');
+  if(!container) return;
+  var html = '<div class="brand-actions" style="margin-bottom:8px">';
+  html += '<div class="brand-btn" onclick="selectAllDistricts()">\u5168\u9009</div>';
+  html += '<div class="brand-btn" onclick="deselectAllDistricts()">\u53d6\u6d88\u5168\u9009</div>';
+  html += '</div>';
+  html += '<div class="tag-row">';
+  ALL_DISTRICTS.forEach(function(d){
+    html += '<div class="tag-btn" id="dist-'+d+'" onclick="toggleDistrict(\''+d+'\')">'+d+'</div>';
+  });
+  html += '</div>';
+  container.innerHTML = html;
+}
+function toggleDistrict(d){
+  if(activeDistricts.has(d)){activeDistricts.delete(d);}
+  else{activeDistricts.add(d);}
+  /* Update UI */
+  var btn = document.getElementById('dist-'+d);
+  if(btn) btn.classList.toggle('active', activeDistricts.has(d));
+  doFilter();
+}
+function selectAllDistricts(){ALL_DISTRICTS.forEach(function(d){activeDistricts.add(d);});updateDistrictUI();doFilter();}
+function deselectAllDistricts(){activeDistricts.clear();updateDistrictUI();doFilter();}
+function updateDistrictUI(){
+  ALL_DISTRICTS.forEach(function(d){
+    var btn=document.getElementById('dist-'+d);
+    if(btn)btn.classList.toggle('active', activeDistricts.has(d));
+  });
+}
+
+/* Brand section show/hide */
+var brandVisible = true;
+function toggleBrandVisibility(){
+  var body = document.getElementById('brandBody');
+  var btn = document.getElementById('toggleBrandBtn');
+  brandVisible = !brandVisible;
+  body.style.display = brandVisible ? '' : 'none';
+  btn.textContent = brandVisible ? '\u25bc \u9690\u85cf' : '\u25b6 \u5c55\u5f00';
+}
+
+/* ===== 2. BRAND FILTER ===== */
+function buildBrandFilter(){
+  var grid = document.getElementById('brandGrid');
+  var brandColors={};
+  EMBEDDED_DATA.forEach(function(d){if(!brandColors[d.brand])brandColors[d.brand]=getDisplayColor(d);});
+  ALL_BRANDS.forEach(function(brand){
+    var chip=document.createElement('div');
+    chip.className='brand-chip';chip.dataset.brand=brand;
+    chip.innerHTML='<span class="brand-dot" style="background:'+(brandColors[brand]||'#666')+'"></span><span class="brand-name">'+brand+'</span>';
+    chip.onclick=function(){toggleBrand(brand);};
+    grid.appendChild(chip);
+  });
+}
+function toggleBrand(brand){
+  if(activeBrands.has(brand)){activeBrands.delete(brand);if(activeBrands.size===0)ALL_BRANDS.forEach(function(b){activeBrands.add(b);});}
+  else{activeBrands.add(brand);}
+  updateBrandUI();doFilter();
+}
+function updateBrandUI(){document.querySelectorAll('.brand-chip').forEach(function(chip){chip.classList.toggle('active',activeBrands.has(chip.dataset.brand));});}
+function selectAllBrands(){activeBrands=new Set(ALL_BRANDS);updateBrandUI();doFilter();}
+function deselectAllBrands(){activeBrands.clear();if(activeBrands.size===0)activeBrands.add(ALL_BRANDS[0]);updateBrandUI();doFilter();}
+
+/* ===== 3. TIER FILTER (always visible, only affects schools) ===== */
+function showTierFilter(){
+  var section=document.getElementById('tierSection');
+  var content=document.getElementById('tierContent');
+  if(!section||!content) return;
+  section.style.display='';
+  var html = '<div class="tag-row">';
+  html += '<div class="tag-btn '+(activeTiers.size===0?'active':'')+'" onclick="toggleTier(\'\')">\u5168\u90e8\u68af\u961f</div>';
+  ALL_TIERS.forEach(function(t){
+    html += '<div class="tag-btn '+(activeTiers.has(t)?'active':'')+'" onclick="toggleTier(\''+t+'\')">'+t+'</div>';
+  });
+  html += '</div>';
+  /* Student slider */
+  html += '<div class="slider-wrap">';
+  html += '<div class="slider-label"><span>\u5728\u8bfb\u4eba\u6570\u4e0a\u9650</span><span id="sliderVal">'+(maxStudentSlider>=MAX_STUDENTS?'\u4e0d\u9650':maxStudentSlider)+'</span></div>';
+  html += '<input type="range" class="slider-input" min="0" max="'+MAX_STUDENTS+'" value="'+Math.min(maxStudentSlider,MAX_STUDENTS)+'" oninput="onSlider(this.value)">';
+  html += '</div>';
+  content.innerHTML=html;
+}
+function toggleTier(t){
+  if(t===''){activeTiers.clear();}
+  else if(activeTiers.has(t)){activeTiers.delete(t);}
+  else{activeTiers.add(t);}
+  showTierFilter();doFilter();
+}
+function onSlider(val){maxStudentSlider=parseInt(val);var el=document.getElementById('sliderVal');if(el)el.textContent=val>=MAX_STUDENTS?'\u4e0d\u9650':val;doFilter();}
+
+/* ===== MAIN FILTER LOGIC ===== */
+function doFilter(){
+  showTierFilter();
+  filteredData=EMBEDDED_DATA.filter(function(d){
+    /* 1. District filter (always applied) */
+    if(activeDistricts.size>0&&!activeDistricts.has(d.district))return false;
+    /* 2. Brand filter */
+    if(!activeBrands.has(d.brand))return false;
+    /* 3. Tier filter (only for schools) */
+    if(activeTiers.size>0&&DRILL_BRANDS.indexOf(d.brand)>=0&&!activeTiers.has(d.attr))return false;
+    /* 4. Student count */
+    if(d.total_students>maxStudentSlider)return false;
+    return true;
+  });
+  renderList();applyMarkerVisibility();
+  document.getElementById('statsBar').textContent='\u5171 '+filteredData.length+' \u4e2a\u6821\u533a';
+}
+
+function renderList(){
+  var area=document.getElementById('listArea');area.innerHTML='';
+  filteredData.forEach(function(d,i){
+    var item=document.createElement('div');item.className='list-item';
+    item.innerHTML='<span class="list-dot" style="background:'+getDisplayColor(d)+'"></span><div class="list-info"><div class="list-brand">'+d.brand+' \u00b7 '+d.campus+'</div><div class="list-campus">'+d.address+'</div></div>';
+    item.onclick=function(){showDetail(d);highlightMarker(i);};
+    area.appendChild(item);
+  });
+}
+
+/* ===== SEARCH ===== */
+function onSearchInput(e){var q=e.target.value.trim();if(!q){hideSuggestions();return;}searchPOI(q);}
+function onSearchKeydown(e){var items=document.querySelectorAll('.sugg-item');if(e.key==='ArrowDown'){e.preventDefault();currentSuggIndex=Math.min(currentSuggIndex+1,items.length-1);highlightSugg(items);}else if(e.key==='ArrowUp'){e.preventDefault();currentSuggIndex=Math.max(currentSuggIndex-1,-1);highlightSugg(items);}else if(e.key==='Enter'){e.preventDefault();if(currentSuggIndex>=0&&items[currentSuggIndex])items[currentSuggIndex].click();}}
+function highlightSugg(items){items.forEach(function(item,i){item.style.background=i===currentSuggIndex?'#d0e3ff':'';});}
+
+function searchPOI(keyword){
+  var box=document.getElementById('suggestions');
+  /* 1. Data matches first (instant) */
+  var html='';
+  EMBEDDED_DATA.filter(function(d){return d.campus.indexOf(keyword)>=0||d.address.indexOf(keyword)>=0||d.brand.indexOf(keyword)>=0;}).slice(0,5).forEach(function(d){
+    html+='<div class="sugg-item" data-type="data" data-camp="'+d.campus+'" onclick="selectSugg(this)"><span class="sugg-type">\u6570\u636e</span>'+d.brand+' \u00b7 '+d.campus+'</div>';
+  });
+  if(html){box.innerHTML=html;box.classList.add('show');}
+
+  /* 2. POI search via AMap Geocoder REST API (more reliable than PlaceSearch plugin) */
+  fetch('https://restapi.amap.com/v3/place/text?key=c25d74770c0b41f0ad2ad919b138e30c&keywords='+encodeURIComponent(keyword)+'&city=\u5317\u4eac&offset=8&extensions=base')
+    .then(function(res){ return res.json(); })
+    .then(function(json){
+      var box2=document.getElementById('suggestions');
+      if(!box2) return;
+      var poiHtml='';
+      if(json.status==='1'&&json.pois&&json.pois.length>0){
+        json.pois.slice(0,8).forEach(function(poi){
+          if(!poi.location)return;
+          var parts = poi.location.split(',');
+          if(parts.length<2) return;
+          var typeLabel='\u5730\u6807';
+          var typeStyle='style="background:#e65100"';
+          if(poi.name.indexOf('\u5730\u94c1')>=0||poi.typecode==='150100'||poi.typecode==='150200'){typeLabel='\u5730\u94c2';typeStyle='style="background:#4F46E5"';}
+          poiHtml+='<div class="sugg-item" data-type="poi" data-lng="'+parts[0]+'" data-lat="'+parts[1]+'" data-name="'+encodeURIComponent(poi.name)+'" data-poiaddr="'+(poi.address||'')+'" onclick="selectSugg(this)"><span class="sugg-type" '+typeStyle+'>'+typeLabel+'</span>'+poi.name+(poi.address?' \u00b7 '+poi.address:'')+'</div>';
+        });
+      }
+      if(poiHtml){
+        var existing=box2.innerHTML||'';
+        if(existing.length>0){
+          box2.innerHTML=existing+poiHtml;
+        } else {
+          box2.innerHTML=poiHtml;box2.classList.add('show');
+        }
+      }
+    })
+    .catch(function(err){ console.log('POI search error:',err); });
+}
+
+function selectSugg(el){
+  var type=el.dataset.type;
+  if(type==='data'){
+    var item=EMBEDDED_DATA.find(function(d){return d.campus===el.dataset.camp;});
+    if(item){showDetail(item);map.setCenter(item.lnglat);map.setZoom(15);}
+  }else if(type==='poi'){
+    var lng=parseFloat(el.dataset.lng),lat=parseFloat(el.dataset.lat);
+    var poiName = decodeURIComponent(el.dataset.name);
+    map.setCenter([lng,lat]);map.setZoom(16);
+    new AMap.Marker({position:[lng,lat],map:map,label:{content:poiName,direction:'top'}});
+    /* Show POI detail */
+    showPOIDetail(poiName,[lng,lat],el.dataset.poiaddr?decodeURIComponent(el.dataset.poiaddr):'');
+  }
+  hideSuggestions();document.getElementById('searchInput').value='';
+}
+function hideSuggestions(){document.getElementById('suggestions').classList.remove('show');currentSuggIndex=-1;}
+
+/* POI Detail (for subway/map clicks) */
+function showPOIDetail(name,lnglat,address){
+  document.getElementById('detailTitle').textContent=name;
+  var html='<div class="detail-field"><div class="detail-field-label">\u540d\u79f0</div><div class="detail-field-value">'+name+'</div></div>';
+  if(address)html+='<div class="detail-field"><div class="detail-field-label">\u5730\u5740</div><div class="detail-field-value">'+address+'</div></div>';
+  html+='<div class="detail-field"><div class="detail-field-label">\u5750\u6807</div><div class="detail-field-value">'+lnglat[0].toFixed(6)+', '+lnglat[1].toFixed(6)+'</div></div>';
+  html+='<a class="nav-btn" href="https://uri.amap.com/navigation?to='+lnglat[0]+','+lnglat[1]+','+encodeURIComponent(name)+'&mode=car&policy=1&src=campusmap" target="_blank">\u9ad8\u5fb7\u5bfc\u822a &rarr;</a>';
+  document.getElementById('detailBody').innerHTML=html;document.getElementById('detail-panel').classList.add('open');
+}
+
+/* ===== MARKERS ===== */
+function createMarkers(){
+  markers=[];
+  EMBEDDED_DATA.forEach(function(d,i){
+    if(!d.lnglat)return;
+    var marker=new AMap.Marker({position:d.lnglat,zIndex:10,title:d.campus,clickable:true,bubble:true});
+    var div=document.createElement('div');
+    div.style.cssText='width:18px;height:18px;border-radius:50%;background:'+getDisplayColor(d)+';border:3px solid rgba(255,255,255,.95);box-shadow:0 2px 6px rgba(0,0,0,.35);';
+    marker.setContent(div);
+    marker.on('click',function(){showDetail(d);});
+    marker._dataIndex=i;marker._data=d;
+    markers.push(marker);marker.setMap(map);
+  });
+}
+function applyMarkerVisibility(){
+  var fs=new Set(filteredData);
+  markers.forEach(function(m){if(m._data)m.setMap(fs.has(m._data)?map:null);});
+}
+function highlightMarker(i){var d=filteredData[i];if(d&&d.lnglat){map.setCenter(d.lnglat);map.setZoom(15);}}
+
+/* ===== DETAIL PANEL ===== */
+function showDetail(d){
+  document.getElementById('detailTitle').textContent=d.campus;
+  var html='';
+  var rankRange = getRankRange(d.district, d.attr);
+  [['\u673a\u6784\u540d\u79f0',d.brand],['\u5173\u7cfb',d.relation],['\u6821\u533a\u540d\u79f0',d.campus],['\u884c\u653f\u533a',d.district||'-'],['\u5c5e\u6027\uff08\u68af\u961f\uff09',d.attr||'-'],['25\u4e2d\u8003\u5f55\u53d6\u4f4d\u6b21',rankRange||'-'],['\u5728\u8bfb\u60c5\u51b5',d.total_students?'\u5171'+d.total_students+'\u4eba (\u9ad8\u4e00:'+(d.g1||0)+' \u9ad8\u4e8c:'+(d.g2||0)+' \u9ad8\u4e09:'+(d.g3||0)+')':'-'],['\u8be6\u7ec6\u5730\u5740',d.address]].forEach(function(f){
+    html+='<div class="detail-field"><div class="detail-field-label">'+f[0]+'</div><div class="detail-field-value">'+f[1]+'</div></div>';
+  });
+  if(d.lnglat)html+='<a class="nav-btn" href="https://uri.amap.com/navigation?to='+d.lnglat[0]+','+d.lnglat[1]+','+encodeURIComponent(d.campus)+'&mode=car&policy=1&src=campusmap" target="_blank">\u9ad8\u5fb7\u5bfc\u822a &rarr;</a>';
+  document.getElementById('detailBody').innerHTML=html;document.getElementById('detail-panel').classList.add('open');
+}
+function closeDetail(){document.getElementById('detail-panel').classList.remove('open');}
+
+/* ===== MAP TOOLS: MARKER & MEASURE ===== */
+function toggleMarkMode(){
+  if(measureMode) toggleMeasureMode();
+  markMode = !markMode;
+  var btn = document.getElementById('btnMarkMode');
+  if(btn) btn.classList.toggle('tool-active', markMode);
+  map.setDefaultCursor(markMode ? 'crosshair' : 'pointer');
+}
+function placeUserMarker(lnglat){
+  var name = prompt('\u8f93\u5165\u6807\u8bb0\u540d\u79f0\uff08\u53ef\u9009\uff09:', '\u6807\u8bb0'+(userMarkers.length+1));
+  if(name===null) return;
+  var dn = name || ('\u6807\u8bb0'+(userMarkers.length+1));
+  var div = document.createElement('div');
+  div.style.cssText = 'width:20px;height:20px;border-radius:50%;background:#e65100;border:3px solid #fff;box-shadow:0 2px 8px rgba(230,80,0,.5);cursor:pointer;';
+  var marker = new AMap.Marker({
+    position:[lnglat.lng, lnglat.lat], zIndex:100, content:div,
+    label:{content:dn, direction:'top', offset:new AMap.Pixel(0,-8)},
+    clickable:true, bubble:true
+  });
+  marker._userMarker = true; marker._markerName = dn;
+  /* Click to delete this single marker */
+  marker.on('click', function(e){
+    if(markMode){
+      /* In mark mode: place new marker instead of deleting */
+      placeUserMarker(e.lnglat);
+      return;
+    }
+    if(confirm('\u5220\u9664\u6807\u8bb0 \u300c'+dn+'\u300d ?')){
+      marker.setMap(null);
+      var idx=userMarkers.indexOf(marker);
+      if(idx>=0) userMarkers.splice(idx,1);
+    }
+  });
+  userMarkers.push(marker); marker.setMap(map);
+}
+function clearUserMarkers(){
+  if(userMarkers.length===0) return;
+  if(!confirm('\u786e\u5b9a\u6e05\u9664\u6240\u6700 '+userMarkers.length+' \u4e2a\u6807\u8bb0?')) return;
+  userMarkers.forEach(function(m){ m.setMap(null); });
+  userMarkers = [];
+}
+function toggleMeasureMode(){
+  if(!rangingTool){ alert('\u6d4b\u8ddd\u5de5\u5177\u52a0\u8f7d\u5931\u8d25'); return; }
+  if(markMode) toggleMarkMode();
+  if(measureMode){
+    rangingTool.turnOff(); measureMode = false;
+    var b=document.getElementById('btnMeasureMode'); if(b) b.classList.remove('tool-active');
+    map.setDefaultCursor('pointer');
+  } else {
+    rangingTool.turnOn(); measureMode = true;
+    var b=document.getElementById('btnMeasureMode'); if(b) b.classList.add('tool-active');
+    map.setDefaultCursor('crosshair');
+  }
+}
+
+/* ===== LEGEND ===== */
+function buildLegend(){
+  var legend=document.getElementById('legend');
+  var bc={};
+  EMBEDDED_DATA.forEach(function(d){if(!bc[d.brand])bc[d.brand]=getDisplayColor(d);});
+  var html='';
+  ALL_BRANDS.forEach(function(b){html+='<div class="legend-item"><span class="legend-dot" style="background:'+(bc[b]||'#666')+'"></span>'+b+'</div>';});
+  legend.innerHTML=html;
+}
+
+/* ===== INIT ===== */
+if(typeof AMap!=='undefined'){
+  if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init);}
+  else{init();}
+}
+</script>
+</body>
+</html>
