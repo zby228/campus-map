@@ -129,7 +129,7 @@ body{font-family:-apple-system,"SF Pro","Microsoft YaHei","PingFang SC",sans-ser
     <div class="filter-section" id="brandSection">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
       <div class="filter-label" style="margin-bottom:0">按机构筛选</div>
-      <span id="toggleBrandBtn" onclick="toggleBrandVisibility()" style="font-size:11px;color:var(--accent);cursor:pointer;font-weight:500;user-select:none;white-space:nowrap">\u25bc \u9690\u85cf</span>
+      <span id="toggleBrandBtn" onclick="toggleBrandVisibility()" style="font-size:11px;color:var(--accent);cursor:pointer;font-weight:500;user-select:none;white-space:nowrap">▼ 隐藏</span>
     </div>
     <div id="brandBody">
     <div class="brand-actions">
@@ -336,7 +336,7 @@ function toggleBrandVisibility(){
   var btn = document.getElementById('toggleBrandBtn');
   brandVisible = !brandVisible;
   body.style.display = brandVisible ? '' : 'none';
-  btn.textContent = brandVisible ? '\u25bc \u9690\u85cf' : '\u25b6 \u5c55\u5f00';
+  btn.textContent = brandVisible ? '▼ 隐藏' : '▶ 展开';
 }
 
 /* ===== 2. BRAND FILTER ===== */
